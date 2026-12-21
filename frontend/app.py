@@ -52,6 +52,7 @@ PAGE = """
 <body>
 <div class="box">
     <h1>Cloud Task Tracker</h1>
+    <h2 id="release-version">Release v2 – Rolling Update</h2>
     <h3>M Dawood Iqbal – SP23-BSE-032</h3>
 
     <form method="POST" action="/add">
