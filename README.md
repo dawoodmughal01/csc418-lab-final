@@ -19,3 +19,5 @@ Registration Number: SP23-BSE-032
 - Prometheus and Grafana
 - Selenium and pytest
 - Locust load testing
+
+Webhook test completed through Jenkins.
