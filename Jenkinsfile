@@ -8,6 +8,7 @@ pipeline {
 
     environment {
         REPOSITORY_URL = 'https://github.com/dawoodmughal01/csc418-lab-final.git'
+        DOCKERHUB_USER = 'coderpromax'
     }
 
     stages {
@@ -33,11 +34,20 @@ pipeline {
         stage('Build Microservices') {
             steps {
                 sh '''
-                    docker build -t csc418-frontend:${BUILD_NUMBER} frontend
-                    docker build -t csc418-task-service:${BUILD_NUMBER} task-service
-                    docker build -t csc418-stats-service:${BUILD_NUMBER} stats-service
+                    docker build \
+                      -t ${DOCKERHUB_USER}/csc418-frontend:${BUILD_NUMBER} \
+                      -t ${DOCKERHUB_USER}/csc418-frontend:latest \
+                      frontend
 
-                    docker images | grep csc418
+                    docker build \
+                      -t ${DOCKERHUB_USER}/csc418-task-service:${BUILD_NUMBER} \
+                      -t ${DOCKERHUB_USER}/csc418-task-service:latest \
+                      task-service
+
+                    docker build \
+                      -t ${DOCKERHUB_USER}/csc418-stats-service:${BUILD_NUMBER} \
+                      -t ${DOCKERHUB_USER}/csc418-stats-service:latest \
+                      stats-service
                 '''
             }
         }
@@ -50,17 +60,17 @@ pipeline {
 
                     docker run --rm \
                       -v "$WORKSPACE/test-results:/results" \
-                      csc418-frontend:${BUILD_NUMBER} \
+                      ${DOCKERHUB_USER}/csc418-frontend:${BUILD_NUMBER} \
                       pytest -q --junitxml=/results/frontend.xml
 
                     docker run --rm \
                       -v "$WORKSPACE/test-results:/results" \
-                      csc418-task-service:${BUILD_NUMBER} \
+                      ${DOCKERHUB_USER}/csc418-task-service:${BUILD_NUMBER} \
                       pytest -q --junitxml=/results/task-service.xml
 
                     docker run --rm \
                       -v "$WORKSPACE/test-results:/results" \
-                      csc418-stats-service:${BUILD_NUMBER} \
+                      ${DOCKERHUB_USER}/csc418-stats-service:${BUILD_NUMBER} \
                       pytest -q --junitxml=/results/stats-service.xml
                 '''
             }
@@ -72,11 +82,39 @@ pipeline {
                 }
             }
         }
+
+        stage('Push Docker Images') {
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub-credentials',
+                        usernameVariable: 'DOCKER_USERNAME',
+                        passwordVariable: 'DOCKER_TOKEN'
+                    )
+                ]) {
+                    sh '''
+                        echo "$DOCKER_TOKEN" |
+                          docker login -u "$DOCKER_USERNAME" --password-stdin
+
+                        docker push ${DOCKERHUB_USER}/csc418-frontend:${BUILD_NUMBER}
+                        docker push ${DOCKERHUB_USER}/csc418-frontend:latest
+
+                        docker push ${DOCKERHUB_USER}/csc418-task-service:${BUILD_NUMBER}
+                        docker push ${DOCKERHUB_USER}/csc418-task-service:latest
+
+                        docker push ${DOCKERHUB_USER}/csc418-stats-service:${BUILD_NUMBER}
+                        docker push ${DOCKERHUB_USER}/csc418-stats-service:latest
+
+                        docker logout
+                    '''
+                }
+            }
+        }
     }
 
     post {
         success {
-            echo 'Checkout, builds and unit tests completed successfully.'
+            echo 'Images built, tested and published successfully.'
         }
 
         failure {
